@@ -27,9 +27,10 @@
   var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- прогресс: только на этом телефоне ----------
-  var S = { v: 1, c: {}, q: [], n: 0, ex: {}, r: 0 };
+  var S = { v: 1, c: {}, q: [], n: 0, ex: {}, r: 0, g: {} };
   try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); if (o && o.v === 1) for (var k in o) S[k] = o[k]; } } catch (e) { /* приватный режим */ }
   S.q = (Array.isArray(S.q) ? S.q : []).filter(function (a) { return a && BY[a.id]; });
+  if (!S.g || typeof S.g !== "object") S.g = {};
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* не страшно */ } }
 
   // ---------- мелочи ----------
@@ -40,7 +41,7 @@
   function idx(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
   function plural(n, a, b, c) { var d = n % 100; if (d > 10 && d < 20) return c; d = n % 10; return d === 1 ? a : d > 1 && d < 5 ? b : c; }
   function later(ms, f) { timers.push(setTimeout(f, still ? Math.min(ms, 60) : ms)); }
-  function draw(html, keep) { SND.hush(); timers.forEach(clearTimeout); timers = []; app.innerHTML = html; if (!keep) window.scrollTo(0, 0); }
+  function draw(html, keep) { SND.hush(); guide(null); timers.forEach(clearTimeout); timers = []; app.innerHTML = html; if (!keep) window.scrollTo(0, 0); }
   function $(q) { return app.querySelector(q); }
   function on(q, f) { Array.prototype.forEach.call(app.querySelectorAll(q), function (el) { el.addEventListener("click", function () { f(el, +el.getAttribute("data-i")); }); }); }
   function nameOf(p) { return p[1] || WHO[p[0]][0] + " " + WHO[p[0]][1]; }
@@ -99,20 +100,31 @@
   function coins(r) { return RANK.map(function (x, i) { return '<span class="coin' + (i < r || (i === 5 && r === 5) ? " done" : i === r ? " now" : "") + '">' + rom(i + 1) + "</span>"; }).join(""); }
 
   // ---------- главная ----------
+  function rankLine() {
+    var r = rank(), ok = 0, all = 0; RANK[r].s.forEach(function (s) { var x = secStat(s); ok += x.ok; all += x.all; });
+    return '<span class="plq">' + RANK[r].n + '</span><span class="to">' + (who ? "<b>Судья " + esc(who) + "</b>" : "") + (r === 5 ? "Вершина карьеры" : ok < all ? "До повышения " + (all - ok) + "\u00a0" + plural(all - ok, "дело", "дела", "дел") : "Остался экзамен") + "</span>";
+  }
   function home() {
     view = "home"; cur = ex = null; back(false);
-    var r = rank(), nx = next(), done = Object.keys(S.c).length, secs = RANK[r].s, ok = 0, all = 0;
-    secs.forEach(function (s) { var x = secStat(s); ok += x.ok; all += x.all; });
-    var line = (who ? "Судья " + esc(who) + ", " : "Ты сейчас ") + RANK[r].n.toLowerCase() + (r < 5 && ok < all ? ". До повышения " + (all - ok) + " " + plural(all - ok, "дело", "дела", "дел") : "");
-    draw('<div class="home grow"><div class="hw"><img class="hero" src="img/b_title.webp" alt="Утка-судья в тоге и лавровом венке">' + sndBtns() + '</div><div class="pad"><h1>Римский суд</h1><p class="rank">' + line + '</p></div><button class="coins" data-career aria-label="Карьера: ' + RANK[r].n + '">' + coins(r) + "</button>" +
+    var r = rank(), nx = next(), done = Object.keys(S.c).length;
+    draw('<div class="home grow"><div class="hw"><img class="hero" src="img/b_title.webp" alt="Утка-судья в тоге и лавровом венке">' + sndBtns() + '<button class="help" data-help aria-label="Как играть">?</button></div><div class="pad"><h1>Римский суд</h1></div><button class="car" data-career aria-label="Карьера: ' + RANK[r].n + '"><span class="rank">' + rankLine() + '</span><span class="coins">' + coins(r) + "</span></button>" +
       '<div class="next">' + (nx ? "<p>" + (nx.ap ? "Апелляция" : "Дело " + rom(nx.c.n)) + ", " + SEC[nx.c.sec].toLowerCase() + "</p><h2>" + T(nx.c.t) + "</h2><p>" + (done ? T(versus(nx.c)) : "Выслушай обоих, найди главный факт, выбери норму и вынеси приговор.") + '</p><button class="cta" data-go>Слушать дело</button>'
         : r === 5 ? "<h2>Все дела решены</h2><p>Ты цензор. Любое дело можно пересмотреть в карьере.</p><button class=\"cta\" data-career>Карьера</button>"
           : "<p>Все 72 дела чисты</p><h2>Остался экзамен</h2><p>Сдай билет по всему курсу на пять и станешь цензором.</p><button class=\"cta\" data-exam>К экзамену</button>") + "</div></div>" +
       '<nav class="nav"><button data-ap>Апелляции' + (S.q.length ? '<span class="badge">' + S.q.length + "</span>" : "") + "</button><button data-scr>Свитки</button><button data-exam>Экзамен</button></nav>");
     on("[data-go]", function () { hap("medium"); start(nx.c, nx.ap); }); on("[data-career]", go(career)); on("[data-ap]", go(appeals)); on("[data-scr]", go(scrolls, "paper")); on("[data-exam]", go(exam));
+    on("[data-help]", go(help));
     $(".hero").addEventListener("click", function () { SND.voice("duck"); hop(this, "nod"); });
     on(".snds button", function (b) { var k = b.getAttribute("data-k"); SND.set(k, !SND.on(k)); hap("select"); paintSnd(); }); paintSnd();
     if (nx) preload(nx.c);
+    tour("home", [
+      [".hw", (who ? "Аве, " + who + "!" : "Аве!") + " Утки и зайцы приносят споры в суд, а решаешь их ты. Покажу, что где."],
+      [".car", "Твой ранг и карьера, от ученицы до цензора. Нажми сюда, и откроются все девять тем. Начать можно с любой."],
+      [".nav", "Апелляции: дела, где были ошибки.\nСвитки: термины и цитаты для повторения.\nЭкзамен: билет с оценкой."],
+      SND.ok ? [".snds", "Музыка и звуки. Мешают, выключи."] : null,
+      [".help", "Забудешь, что где, нажми сюда."],
+      ["[data-go]", "Всё, пора в суд. По ходу дела я подскажу.", "Слушать дело", function () { $("[data-go]").click(); }]
+    ]);
   }
 
   // ---------- дело ----------
@@ -140,6 +152,10 @@
       var el = $('.chip[data-i="' + sel + '"]'); el.classList.remove("on"); el.classList.add("bad"); el.disabled = true; el.setAttribute("aria-pressed", false); sel = -1; cta.disabled = true; hint.innerHTML = T(c.fh); hint.classList.remove("in"); void hint.offsetWidth; hint.classList.add("in"); show(hint);
     });
     bindBack();
+    tour("fact", [
+      [".dots", "Каждое дело в три шага: факт, норма, приговор. Точки покажут, где ты."],
+      [".cols", "Слева истец, справа ответчик. Прочитай обоих и найди факт, который решает спор. Он один, остальные для отвода глаз."]
+    ]);
   }
   function each(q, f) { Array.prototype.forEach.call(app.querySelectorAll(q), f); }
   function show(el) { var r = el.getBoundingClientRect(), f = $(".foot"), lim = window.innerHeight - (f ? f.offsetHeight : 0) - 8; if (r.bottom > lim) window.scrollBy({ top: r.bottom - lim, behavior: still ? "auto" : "smooth" }); }
@@ -157,6 +173,7 @@
       el.insertAdjacentHTML("beforeend", '<em class="in" role="status">' + T(c.oh[sel - 1]) + "</em>"); sel = -1; cta.disabled = true; show(el);
     });
     bindBack();
+    tour("norm", [[".list", "Теперь норма. Под названием латынь, её стоит запоминать. Ошибёшься, подскажу, почему не подходит."]]);
   }
   function normCard(c, i) { var x = c.o[i]; return '<button class="card" data-i="' + i + '" aria-pressed="false"><span class="ttl">' + T(x[0]) + '</span><i lang="la">' + esc(x[1]) + '</i><span class="s">' + T(x[2]) + "</span></button>"; }
   function order() {
@@ -183,6 +200,7 @@
       later(520, function () { hap(sel === 0 ? "success" : "error", null); result(); });
     });
     bindScene(c); bindBack();
+    tour("verdict", [[".vv", "Последний шаг. Выбери исход и объяви его словами претора: даю, говорю, присуждаю. Тут попытка одна."]]);
   }
   function result() {
     var c = cur.c, n = cur.l[0] + cur.l[1] + cur.l[2], h = cur.vsel !== 0 ? "Приговор другой" : n === 3 ? "Безупречно!" : n === 2 ? "Верно!" : "Приговор верный";
@@ -192,6 +210,11 @@
     else for (var i = 0; i < n; i++) SND.play("laurel", 0.1 + i * 0.15, [1, 1.1892, 1.4983][i]);
     if (c.win !== "d") SND.voice(voiceOf(c, "l"), 0.75, 0.8); if (c.win !== "p") SND.voice(voiceOf(c, "r"), c.win === "d" ? 0.75 : 1.1, 0.8);
     bindScene(c); twist(0); bindBack();
+    tour("result", [
+      [".res", "Лавр за каждый шаг без ошибки. Ниже разбор, почему решение именно такое."],
+      [".max", "Цитата из источника. Вместе с термином она попадёт в свитки."],
+      ["#tw", "И вопросы вдогонку. Ответишь, и дело закрыто. Если где-то были ошибки, оно вернётся апелляцией."]
+    ], 1500);
   }
   function twist(i) {
     var c = cur.c, box = $("#tw"), t = c.tw[i];
@@ -255,6 +278,53 @@
     on(".tog", function () { hideRu = !hideRu; hap("select"); scrolls(); }); on(".hid", function (el) { hap("select", "paper"); el.nextSibling.hidden = false; el.remove(); }); bindBack();
   }
 
+  // ---------- инструктаж ----------
+  // Судья подсвечивает место на экране и говорит, что это. Каждый обход показывается один раз.
+  var gd = document.getElementById("guide"), gAt = null, TOURS = ["home", "fact", "norm", "verdict", "result"];
+  function tour(key, steps, wait) {
+    if (S.g[key]) return; steps = steps.filter(function (s) { return s && $(s[0]); }); if (!steps.length) return;
+    later(wait || 600, function () { guide({ key: key, s: steps, i: 0 }); });
+  }
+  function guide(g) {
+    gAt = g; app.inert = !!g; document.documentElement.classList.toggle("held", !!g);
+    if (!g) { gd.innerHTML = ""; gd.className = ""; return; }
+    var st = g.s[g.i], el = $(st[0]), last = g.i === g.s.length - 1; if (!el) { S.g[g.key] = 1; save(); guide(null); return; }
+    gd.className = "go"; gd.innerHTML = '<div class="hole"></div><div class="bub" tabindex="-1" role="dialog" aria-modal="true" aria-label="Подсказка"><img src="img/c_judge.webp" alt=""><div><p>' + T(st[1]).replace(/\n/g, "<br>") + '</p><div class="gb">' + (g.s.length > 1 ? "<span>" + (g.i + 1) + " из " + g.s.length + "</span>" : "<span></span>") + (last ? "" : '<button class="skip">Пропустить</button>') + '<button class="ok">' + (st[2] || (last ? "Понятно" : "Дальше")) + "</button></div></div></div>";
+    // место должно быть видно целиком вместе с подсказкой
+    var b = el.getBoundingClientRect(), hb = gd.querySelector(".bub").offsetHeight, H = window.innerHeight;
+    if (b.bottom + hb + 24 > H && b.top - hb - 24 < 0 || b.top < 0 || b.bottom > H) window.scrollBy(0, b.top - Math.max(60, H - hb - 36 - b.height));
+    place();
+    gd.querySelector(".bub").focus({ preventScroll: true });
+    function end(f) { S.g[g.key] = 1; save(); guide(null); if (f) f(); }
+    gd.querySelector(".ok").addEventListener("click", function (e) { e.stopPropagation(); if (last) { if (!st[3]) hap("select"); end(st[3]); } else { hap("select"); g.i++; guide(g); } });
+    var sk = gd.querySelector(".skip"); if (sk) sk.addEventListener("click", function (e) { e.stopPropagation(); hap("light"); TOURS.forEach(function (k) { S.g[k] = 1; }); end(); });
+  }
+  function place() {
+    if (!gAt) return; var el = $(gAt.s[gAt.i][0]); if (!el) return;
+    var b = el.getBoundingClientRect(), h = gd.querySelector(".hole"), u = gd.querySelector(".bub"), H = window.innerHeight, W = document.documentElement.clientWidth, p = 5, hb = u.offsetHeight;
+    var l = Math.max(3, b.left - p), t = Math.max(3, b.top - p), r = Math.min(W - 3, b.right + p), d = Math.min(H - 3, b.bottom + p);
+    h.style.cssText = "left:" + l + "px;top:" + t + "px;width:" + (r - l) + "px;height:" + (d - t) + "px";
+    u.style.top = (d + 12 + hb <= H - 8 ? d + 12 : t - 12 - hb >= 8 ? t - 12 - hb : H - hb - 12) + "px";
+  }
+  window.addEventListener("resize", place); window.addEventListener("scroll", place, { passive: true });
+
+  function help() {
+    view = "help"; back(true);
+    function row(pic, h, p) { return '<div class="hw2"><span class="pl">' + pic + "</span><div><h2>" + h + "</h2><p>" + T(p) + "</p></div></div>"; }
+    function im(n) { return '<img src="img/' + n + '.webp" alt="">'; }
+    draw(top("Как играть", 0) + '<div class="page"><h1>Как играть</h1><p>Утки и зайцы приносят споры, а ты решаешь их по римскому праву.</p>' +
+      row(im("p_scales"), "Дело в три шага", "Найди факт, который решает спор, выбери норму и вынеси приговор. На первых двух шагах после ошибки будет подсказка, приговор объявляешь один раз.") +
+      row('<svg viewBox="0 0 40 40">' + LAUREL + "</svg>", "Лавры", "По одному за каждый шаг без ошибки. После приговора разбор, цитата и вопросы вдогонку.") +
+      row(im("p_letter"), "Апелляции", "Дело с ошибкой вернётся через три других. Решишь чисто, и оно закроется.") +
+      row(im("c_judge"), "Карьера", "Нажми на свой ранг на главной. Реши все дела своей должности без ошибок, и тебя повысят. Любую тему можно открыть сразу.") +
+      row(im("p_scroll"), "Свитки", "Термины и цитаты из решённых дел. Перевод можно спрятать и проверить себя.") +
+      row(im("p_tablets"), "Экзамен", "Три дела, девять вопросов, без подсказок. В конце оценка и разбор ошибок.") +
+      (SND.ok ? row(im("p_lyre"), "Звук", "На главной музыка и звуки выключаются отдельно, внутри дела одной кнопкой. Нажми на героя, и он ответит.") : "") +
+      row(im("p_chest"), "Прогресс", "Хранится только на этом телефоне. Выйти можно когда угодно: решённые дела останутся, а недорешённое начнётся сначала.") +
+      '</div><div class="grow"></div><div class="foot"><button class="cta" data-again>Показать на экране</button></div>');
+    on("[data-again]", function () { hap("medium"); S.g = {}; save(); home(); }); bindBack();
+  }
+
   // ---------- экзамен ----------
   function pool(all) { return C.filter(function (c) { return !c.ord && (all || S.c[c.id]); }); }
   function exam() {
@@ -290,7 +360,7 @@
   }
 
   // ---------- назад ----------
-  function goBack() { hap("light"); if (view === "section") career(); else if (view === "run" || view === "grade") exam(); else home(); }
+  function goBack() { hap("light"); if (gAt) { S.g[gAt.key] = 1; save(); guide(null); return; } if (view === "section") career(); else if (view === "run" || view === "grade") exam(); else home(); }
   function go(f, snd) { return function () { hap("light", snd); f(); }; }
   function bindBack() { on("[data-back]", goBack); on("[data-snd]", function () { SND.all(); hap("select"); paintSnd(); }); paintSnd(); }
   function back(v) { try { if (tg && tg.BackButton) tg.BackButton[v ? "show" : "hide"](); } catch (e) { /* старый клиент */ } }
@@ -301,7 +371,7 @@
   // отклик на действие: вибрация и звук. snd заменяет обычный звук, null убирает
   var SOUND = { select: "tap", light: "tap", medium: "paper", heavy: "stamp", success: "ok", error: "bad", warning: "meh" };
   function hap(k, snd) { if (snd === undefined) snd = SOUND[k]; if (snd) SND.play(snd); try { if (!tg || !tg.HapticFeedback) return; if (k === "success" || k === "error" || k === "warning") tg.HapticFeedback.notificationOccurred(k); else if (k === "select") tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.impactOccurred(k || "light"); } catch (e) { /* не страшно */ } }
-  function setWho(n) { who = String(n || "").trim().slice(0, 24); if (view === "home") home(); }
+  function setWho(n) { who = String(n || "").trim().slice(0, 24); var el = view === "home" && $(".rank"); if (el) el.innerHTML = rankLine(); }
   function initTg() {
     var w = window.Telegram && window.Telegram.WebApp; if (!w) return; tg = w;
     try { w.ready(); w.expand(); } catch (e) { /* ok */ }
@@ -310,9 +380,9 @@
     try { var u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name) setWho(u.first_name); } catch (e) { /* ok */ }
   }
   var p = null; try { p = new URLSearchParams(location.hash.slice(1)); } catch (e) { /* ok */ }
+  try { var us = p && new URLSearchParams(p.get("tgWebAppData") || "").get("user"); if (us) setWho(JSON.parse(us).first_name); } catch (e) { /* ok */ }
   home();
   if (p && (p.get("tgWebAppData") || p.get("tgWebAppVersion"))) {
-    try { var us = new URLSearchParams(p.get("tgWebAppData") || "").get("user"); if (us) setWho(JSON.parse(us).first_name); } catch (e) { /* ok */ }
     var sc = document.createElement("script"); sc.src = "https://telegram.org/js/telegram-web-app.js"; sc.async = true; sc.onload = initTg; document.head.appendChild(sc);
   }
 })();
