@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- настройки ----------
-  var APP_LINK = "";                       // ссылка на мини-апп, например https://t.me/имя_бота?startapp
+  var APP_LINK = "https://t.me/rimskiyybot?startapp"; // ссылка на мини-апп
   // Личные записки при повышении. Пустые не показываются.
   var NOTES = { 1: "", 2: "", 3: "", 4: "", 5: "" };
   var KEY = "sud.v1";
@@ -40,7 +40,7 @@
   function idx(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
   function plural(n, a, b, c) { var d = n % 100; if (d > 10 && d < 20) return c; d = n % 10; return d === 1 ? a : d > 1 && d < 5 ? b : c; }
   function later(ms, f) { timers.push(setTimeout(f, still ? Math.min(ms, 60) : ms)); }
-  function draw(html, keep) { timers.forEach(clearTimeout); timers = []; app.innerHTML = html; if (!keep) window.scrollTo(0, 0); }
+  function draw(html, keep) { SND.hush(); timers.forEach(clearTimeout); timers = []; app.innerHTML = html; if (!keep) window.scrollTo(0, 0); }
   function $(q) { return app.querySelector(q); }
   function on(q, f) { Array.prototype.forEach.call(app.querySelectorAll(q), function (el) { el.addEventListener("click", function () { f(el, +el.getAttribute("data-i")); }); }); }
   function nameOf(p) { return p[1] || WHO[p[0]][0] + " " + WHO[p[0]][1]; }
@@ -50,8 +50,27 @@
   function laurels(n) { var h = ""; for (var i = 0; i < 3; i++) h += '<svg viewBox="0 0 40 40" class="' + (i < n ? "yes" : "no") + '">' + LAUREL + "</svg>"; return '<div class="laur" role="img" aria-label="Лавров: ' + n + ' из 3">' + h + "</div>"; }
   function top(title, step) {
     var d = ""; if (step) { d = '<span class="dots" role="img" aria-label="Шаг ' + step + ' из 3">'; for (var i = 1; i < 4; i++) d += '<i class="' + (i <= step ? "on" : "") + (i === step ? " now" : "") + '"></i>'; d += "</span>"; }
-    return '<div class="top"><button class="x" data-back aria-label="Назад"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4L7 11l7 7"/></svg></button><b>' + title + "</b>" + d + "</div>";
+    return '<div class="top"><button class="x" data-back aria-label="Назад"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4L7 11l7 7"/></svg></button><b>' + title + "</b>" + d + (SND.ok ? '<button class="x snd" data-snd>' + "</button>" : "") + "</div>";
   }
+  // ---------- звук ----------
+  var ICO = {
+    s: '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/>', yes: '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', no: '<path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+    m: '<path d="M9 17.5V5.5l10-2v12"/><ellipse cx="6.6" cy="17.6" rx="2.6" ry="2.1" fill="currentColor"/><ellipse cx="16.6" cy="15.6" rx="2.6" ry="2.1" fill="currentColor"/>', off: '<path d="M3 3l18 18"/>'
+  };
+  function ico(h) { return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + h + "</svg>"; }
+  function sndBtns() { return SND.ok ? '<div class="snds"><button data-k="m"></button><button data-k="s"></button></div>' : ""; }
+  function paintSnd() {
+    each("[data-snd]", function (b) { var y = SND.on(); b.innerHTML = ico(ICO.s + (y ? ICO.yes : ICO.no)); b.setAttribute("aria-label", y ? "Выключить звук" : "Включить звук"); });
+    each(".snds button", function (b) { var k = b.getAttribute("data-k"), y = SND.on(k); b.innerHTML = ico(k === "m" ? ICO.m + (y ? "" : ICO.off) : ICO.s + (y ? ICO.yes : ICO.no)); b.classList.toggle("off", !y); b.setAttribute("aria-label", (y ? "Выключить " : "Включить ") + (k === "m" ? "музыку" : "звуки")); });
+  }
+  function voiceOf(c, side) { return c.kid === (side === "l" ? "p" : "d") && (side === "l" ? c.p : c.d)[0] === "duck" ? "kid" : (side === "l" ? c.p : c.d)[0]; }
+  function hop(el, cl) { el.classList.remove(cl); void el.offsetWidth; el.classList.add(cl); }
+  // нажмёшь на героя, он ответит
+  function bindScene(c) {
+    var s = $(".scene"); if (!s) return;
+    s.addEventListener("click", function (e) { var b = s.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, side = x < 0.42 ? "l" : x > 0.58 ? "r" : ""; if (!side) return; SND.voice(voiceOf(c, side)); hop($(".w" + side), "hop"); });
+  }
+
   function preload(c) { [spr(c.p[0], c.kid === "p"), spr(c.d[0], c.kid === "d"), "p_" + c.pr, "b_" + c.bg, "s_1"].forEach(function (n) { new Image().src = "img/" + n + ".webp"; }); }
   function spr(k, kid, mood) { if (kid && k === "duck") return "c_kid"; return "c_" + k + (mood === "sad" ? "_s" : mood === "joy" && (k === "duck" || k === "drake") ? "_w" : ""); }
   function scene(c, mode) {
@@ -85,12 +104,14 @@
     var r = rank(), nx = next(), done = Object.keys(S.c).length, secs = RANK[r].s, ok = 0, all = 0;
     secs.forEach(function (s) { var x = secStat(s); ok += x.ok; all += x.all; });
     var line = (who ? "Судья " + esc(who) + ", " : "Ты сейчас ") + RANK[r].n.toLowerCase() + (r < 5 && ok < all ? ". До повышения " + (all - ok) + " " + plural(all - ok, "дело", "дела", "дел") : "");
-    draw('<div class="home grow"><img class="hero" src="img/b_title.webp" alt="Утка-судья в тоге и лавровом венке"><div class="pad"><h1>Римский суд</h1><p class="rank">' + line + '</p></div><button class="coins" data-career aria-label="Карьера: ' + RANK[r].n + '">' + coins(r) + "</button>" +
+    draw('<div class="home grow"><div class="hw"><img class="hero" src="img/b_title.webp" alt="Утка-судья в тоге и лавровом венке">' + sndBtns() + '</div><div class="pad"><h1>Римский суд</h1><p class="rank">' + line + '</p></div><button class="coins" data-career aria-label="Карьера: ' + RANK[r].n + '">' + coins(r) + "</button>" +
       '<div class="next">' + (nx ? "<p>" + (nx.ap ? "Апелляция" : "Дело " + rom(nx.c.n)) + ", " + SEC[nx.c.sec].toLowerCase() + "</p><h2>" + T(nx.c.t) + "</h2><p>" + (done ? T(versus(nx.c)) : "Выслушай обоих, найди главный факт, выбери норму и вынеси приговор.") + '</p><button class="cta" data-go>Слушать дело</button>'
         : r === 5 ? "<h2>Все дела решены</h2><p>Ты цензор. Любое дело можно пересмотреть в карьере.</p><button class=\"cta\" data-career>Карьера</button>"
           : "<p>Все 72 дела чисты</p><h2>Остался экзамен</h2><p>Сдай билет по всему курсу на пять и станешь цензором.</p><button class=\"cta\" data-exam>К экзамену</button>") + "</div></div>" +
       '<nav class="nav"><button data-ap>Апелляции' + (S.q.length ? '<span class="badge">' + S.q.length + "</span>" : "") + "</button><button data-scr>Свитки</button><button data-exam>Экзамен</button></nav>");
-    on("[data-go]", function () { hap("medium"); start(nx.c, nx.ap); }); on("[data-career]", career); on("[data-ap]", appeals); on("[data-scr]", scrolls); on("[data-exam]", exam);
+    on("[data-go]", function () { hap("medium"); start(nx.c, nx.ap); }); on("[data-career]", go(career)); on("[data-ap]", go(appeals)); on("[data-scr]", go(scrolls, "paper")); on("[data-exam]", go(exam));
+    $(".hero").addEventListener("click", function () { SND.voice("duck"); hop(this, "nod"); });
+    on(".snds button", function (b) { var k = b.getAttribute("data-k"); SND.set(k, !SND.on(k)); hap("select"); paintSnd(); }); paintSnd();
     if (nx) preload(nx.c);
   }
 
@@ -99,21 +120,22 @@
     view = "case"; back(true);
     cur = { c: c, ap: !!ap, l: [1, 1, 1], tw: 0, miss: 0, fo: shuf([0, 1]).concat(shuf([2, 3])), oo: shuf(idx(3)), vo: shuf(idx(3)), bad: [], seq: [] };
     if (c.ord) { cur.so = shuf(idx(c.ord.o.length)); if (cur.so.every(function (x, i) { return x === i; })) cur.so.reverse(); }
-    fact();
+    fact(); SND.voice(voiceOf(c, "l"), 0.35); SND.voice(voiceOf(c, "r"), 1.3);
+    if (/garden|market|forum/.test(c.bg) && Math.random() < 0.4) SND.play("birds", 2.6);
   }
-  function ttl() { return (cur.ap ? "Апелляция " : "Дело ") + rom(cur.c.n) + ", " + SEC[cur.c.sec].toLowerCase(); }
+  function ttl() { return (cur.ap ? "Апелляция " : "Дело ") + rom(cur.c.n) + "<small>" + SEC[cur.c.sec].toLowerCase() + "</small>"; }
   function fact() {
     var c = cur.c, sel = -1, bad = [];
     function col(p, say, role, a) {
       return '<div class="col"><h3>' + T(p[1] || WHO[p[0]][1]) + "<small>" + role + '</small></h3><p class="say">«' + T(say) + '»</p>' + a.map(function (i) { return '<button class="chip" data-i="' + i + '" aria-pressed="false">' + T(c.fa[i]) + "</button>"; }).join("") + "</div>";
     }
     draw(top(ttl(), 1) + scene(c, "talk") + '<div class="ask"><h2>' + T(c.t) + "</h2><p>" + (c.cx ? T(c.cx) + " " : "") + 'Какой факт решает дело?</p></div><div class="cols">' + col(c.p, c.ps, "истец", cur.fo.slice(0, 2)) + col(c.d, c.ds, "ответчик", cur.fo.slice(2)) + '</div><div class="hint" aria-live="polite"></div><div class="grow"></div><div class="foot"><button class="cta" disabled>Положить на весы</button></div>');
-    later(1100, function () { var s = $(".scene"); if (s) s.className = "scene talk-r"; });
+    later(1100, function () { var s = $(".scene"); if (s) s.className = "scene talk-r"; }); bindScene(c);
     var cta = $(".cta"), hint = $(".hint");
     on(".chip", function (el, i) { if (bad.indexOf(i) >= 0) return; hap("select"); sel = i; each(".chip", function (x) { var y = x === el; x.classList.toggle("on", y); x.setAttribute("aria-pressed", y); }); cta.disabled = false; });
     cta.addEventListener("click", function () {
       if (sel < 0) return;
-      if (sel === c.f) { hap("success"); norm(); return; }
+      if (sel === c.f) { hap("success"); norm(); SND.play("drop", 0.38); return; }
       hap("error"); cur.l[0] = 0; bad.push(sel);
       var el = $('.chip[data-i="' + sel + '"]'); el.classList.remove("on"); el.classList.add("bad"); el.disabled = true; el.setAttribute("aria-pressed", false); sel = -1; cta.disabled = true; hint.innerHTML = T(c.fh); hint.classList.remove("in"); void hint.offsetWidth; hint.classList.add("in"); show(hint);
     });
@@ -158,15 +180,18 @@
       if (sel < 0 || cta.disabled) return; cta.disabled = true; if (sel !== 0) cur.l[2] = 0; cur.vsel = sel;
       hap("heavy"); var st = document.getElementById("stamp"); st.classList.add("go");
       setTimeout(function () { st.classList.remove("go"); }, still ? 200 : 900);
-      later(520, function () { hap(sel === 0 ? "success" : "error"); result(); });
+      later(520, function () { hap(sel === 0 ? "success" : "error", null); result(); });
     });
-    bindBack();
+    bindScene(c); bindBack();
   }
   function result() {
     var c = cur.c, n = cur.l[0] + cur.l[1] + cur.l[2], h = cur.vsel !== 0 ? "Приговор другой" : n === 3 ? "Безупречно!" : n === 2 ? "Верно!" : "Приговор верный";
     view = "result";
     draw(top(ttl(), 0) + scene(c, "end") + '<div class="res"><div class="row"><h2>' + h + "</h2>" + laurels(n) + '</div><p class="right">' + T(c.vq + " " + (/\?$/.test(c.vq) ? c.v[0] : c.v[0].charAt(0).toLowerCase() + c.v[0].slice(1) + ".")) + '</p><p class="why">' + T(c.w) + '</p></div><div class="max"><q lang="la">' + esc(c.m[0]) + "</q><p>" + T(c.m[1]) + "</p><small>" + T(c.m[2]) + '</small></div><div id="tw"></div><div class="grow"></div><div class="foot" id="ft"></div>');
-    twist(0); bindBack();
+    if (cur.vsel) SND.play("bad", 0.25);
+    else for (var i = 0; i < n; i++) SND.play("laurel", 0.1 + i * 0.15, [1, 1.1892, 1.4983][i]);
+    if (c.win !== "d") SND.voice(voiceOf(c, "l"), 0.75, 0.8); if (c.win !== "p") SND.voice(voiceOf(c, "r"), c.win === "d" ? 0.75 : 1.1, 0.8);
+    bindScene(c); twist(0); bindBack();
   }
   function twist(i) {
     var c = cur.c, box = $("#tw"), t = c.tw[i];
@@ -190,14 +215,16 @@
     save(); var now = rank(), up = now > was, nx = next();
     ft.insertAdjacentHTML("beforebegin", '<p class="note in">' + (clean ? cur.ap ? "Апелляция закрыта, дело чистое." : "Чистое дело. Термин лежит в свитках." : "Были ошибки, поэтому дело скоро вернётся апелляцией.") + "</p>");
     ft.innerHTML = '<button class="cta" data-n>' + (up ? "Тебя вызывают на форум" : !nx ? "На форум" : nx.ap ? "Слушать апелляцию" : "Следующее дело") + "</button>" + (nx && !up ? '<button class="cta2" data-h>На главную</button>' : "");
-    on("[data-n]", function () { hap("medium"); if (up) rankUp(now); else if (nx) start(nx.c, nx.ap); else home(); }); on("[data-h]", home);
+    on("[data-n]", function () { hap("medium"); if (up) rankUp(now); else if (nx) start(nx.c, nx.ap); else home(); }); on("[data-h]", go(home));
     if (nx) preload(nx.c);
   }
   function rankUp(r) {
-    view = "rank"; S.r = r; save(); hap("success");
+    view = "rank"; S.r = r; save(); hap("success", null);
     var k = { 3: 2, 4: 12 }[r] || 0, h = ""; for (var i = 0; i < k; i++) { var left = i % 2 === 0, j = Math.floor(i / 2); h += '<img class="k" src="img/c_kid.webp" alt="" style="' + (left ? "left:" : "right:") + (k === 2 ? 8 : -5 + j * 7.4) + "%;animation-delay:" + (0.2 + i * 0.09) + "s;" + (left ? "" : "scale:-1 1;") + '">'; }
     draw(top("Повышение", 0) + '<div class="big"><img class="j" src="img/c_judge.webp" alt="">' + h + '</div><div class="res"><p class="right">Сенат и народ решили:</p><h2>Теперь ты ' + RANK[r].n.toLowerCase() + '!</h2></div><div class="coins">' + coins(r) + '</div><div class="pad"><p>' + T(RTXT[r]) + "</p>" + (RANK[r].s.length ? '<p class="why">Дальше дела: ' + RANK[r].s.map(function (s) { return SEC[s].toLowerCase(); }).join(", ") + ".</p>" : "") + "</div>" + (NOTES[r] ? '<div class="max"><p>' + T(NOTES[r]) + "</p><small>MikleT</small></div>" : "") + '<div class="grow"></div><div class="foot"><button class="cta" data-n>Дальше</button>' + shareBtn() + "</div>");
-    on("[data-n]", home); bindShare("Меня повысили! Теперь я " + RANK[r].n.toLowerCase() + " в «Римском суде» 🏛🦆"); bindBack();
+    SND.play("fan", 0.05); for (i = 0; i < Math.min(k, 5); i++) SND.play(i % 2 ? "kid1" : "kid2", 2.7 + i * 0.17, 0.95 + Math.random() * 0.12, 0.8);
+    $(".big").addEventListener("click", function () { SND.voice("duck"); });
+    on("[data-n]", go(home)); bindShare("Меня повысили! Теперь я " + RANK[r].n.toLowerCase() + " в «Римском суде» 🏛🦆"); bindBack();
   }
 
   // ---------- карьера, апелляции, свитки ----------
@@ -206,7 +233,7 @@
     draw(top("Карьера", 0) + '<div class="page"><p>Повышают по порядку, но открыть можно любую тему.</p>' + RANK.map(function (x, i) {
       return '<div class="rk"><span class="coin' + (i < r || (i === 5 && r === 5) ? " done" : i === r ? " now" : "") + '">' + rom(i + 1) + "</span><div><h2>" + x.n + "</h2>" + (x.s.length ? x.s.map(function (s) { var a = secStat(s); return '<button class="sec" data-i="' + s + '"><span>' + SEC[s] + '</span><span class="cnt">' + a.ok + " из " + a.all + "</span></button>"; }).join("") : '<button class="sec" data-ex><span>Экзамен по всему курсу на пять</span><span class="cnt">' + (S.ex.all ? "лучшая " + S.ex.all : "") + "</span></button>") + "</div></div>";
     }).join("") + "</div>");
-    on(".sec[data-i]", function (e, i) { section(i); }); on("[data-ex]", exam); bindBack();
+    on(".sec[data-i]", function (e, i) { hap("light"); section(i); }); on("[data-ex]", go(exam)); bindBack();
   }
   function caseRow(c, sub) { var s = S.c[c.id]; return '<button class="cs" data-id="' + c.id + '"><span class="pl"><img src="img/p_' + c.pr + '.webp" alt="" loading="lazy"></span><span><b>' + T(c.t) + "</b><small>" + sub + "</small></span>" + (s ? laurels(s.l) : "") + "</button>"; }
   function bindRows() { Array.prototype.forEach.call(app.querySelectorAll(".cs"), function (b) { b.addEventListener("click", function () { var id = b.getAttribute("data-id"); hap("medium"); start(BY[id], inQ(id) >= 0); }); }); }
@@ -225,7 +252,7 @@
     view = "scrolls"; back(true); var got = C.filter(function (c) { return S.c[c.id]; });
     draw(top("Свитки", 0) + '<div class="page"><h1>Свитки</h1><p>' + (got.length ? "Собрано терминов: " + got.length + " из " + C.length + ". Спрячь перевод и проверь себя." : "Здесь будут термины и цитаты из решённых дел. Реши первое, и появится свиток.") + "</p>" + (got.length ? '<button class="tog" aria-pressed="' + hideRu + '"><i></i>Спрятать перевод</button>' : "") +
       Object.keys(SEC).map(function (s) { var a = got.filter(function (c) { return c.sec === +s; }); if (!a.length) return ""; return '<h2 class="sh">' + SEC[s] + "</h2>" + a.map(function (c) { var ru = '<p class="ru">' + T(c.term[1]) + '</p><p class="lat"><span lang="la">' + esc(c.m[0]) + "</span></p><p>" + T(c.m[1]) + "</p><small>" + T(c.m[2]) + "</small>"; return '<div class="ter"><b lang="la">' + esc(c.term[0]) + "</b>" + (hideRu ? '<button class="hid">Показать перевод</button><div hidden>' + ru + "</div>" : ru) + "</div>"; }).join(""); }).join("") + "</div>", false);
-    on(".tog", function () { hideRu = !hideRu; hap("select"); scrolls(); }); on(".hid", function (el) { hap("select"); el.nextSibling.hidden = false; el.remove(); }); bindBack();
+    on(".tog", function () { hideRu = !hideRu; hap("select"); scrolls(); }); on(".hid", function (el) { hap("select", "paper"); el.nextSibling.hidden = false; el.remove(); }); bindBack();
   }
 
   // ---------- экзамен ----------
@@ -245,7 +272,7 @@
     if (ex.s === 0) { q = "Какая норма решает дело?"; body = '<div class="list">' + shuf(idx(3)).map(function (i) { var x = c.o[i]; return '<button class="card" data-i="' + i + '"><span class="ttl">' + T(x[0]) + '</span><i lang="la">' + esc(x[1]) + "</i></button>"; }).join("") + "</div>"; o = c.o.map(function (x) { return x[0]; }); }
     else { if (ex.s === 1) { q = c.vq; o = c.v; } else { t = c.tw[Math.floor(Math.random() * c.tw.length)]; q = t.q; o = t.o; } body = '<div class="vv">' + shuf(idx(o.length)).map(function (i) { return '<button class="chip" data-i="' + i + '">' + T(o[i]) + "</button>"; }).join("") + "</div>"; }
     draw(top("Дело " + (ex.i + 1) + " из 3, вопрос " + (ex.s + 1), 0) + (ex.s === 0 ? scene(c, "talk") : "") + '<div class="ask"><h2>' + T(c.t) + "</h2></div>" + head + '<div class="ask"><h2>' + T(q) + "</h2></div>" + body + '<div class="grow"></div><div class="foot"><button class="cta" disabled>Ответить</button></div>');
-    var cta = $(".cta");
+    var cta = $(".cta"); if (ex.s === 0) { bindScene(c); SND.voice(voiceOf(c, "l"), 0.35); SND.voice(voiceOf(c, "r"), 1.3); }
     on("[data-i]", function (el, i) { hap("select"); sel = i; each("[data-i]", function (x) { x.classList.toggle("on", x === el); }); cta.disabled = false; });
     cta.addEventListener("click", function () {
       if (sel < 0) return; hap("light"); if (sel === 0) ex.ok++; else ex.err.push({ c: c, q: q, a: o[0], y: o[sel], x: t ? t.x : ex.s === 0 ? c.oh[sel - 1] : c.w });
@@ -256,25 +283,30 @@
   function grade() {
     view = "grade"; var was = rank(), g = ex.ok === 9 ? 5 : ex.ok >= 7 ? 4 : ex.ok >= 5 ? 3 : 2; S.ex[ex.m] = Math.max(S.ex[ex.m] || 0, g);
     ex.err.forEach(function (e) { if (S.c[e.c.id] && inQ(e.c.id) < 0) S.q.push({ id: e.c.id, due: S.n + 1 }); });
-    save(); var up = allClean() && rank() > was; hap(g > 3 ? "success" : "warning");
+    save(); var up = allClean() && rank() > was; hap(g > 3 ? "success" : "warning", null);
     draw(top("Экзамен", 0) + '<div class="page"><div class="row"><div class="grade">' + g + '</div><div style="padding-top:16px"><h1>' + { 5: "Optime!", 4: "Bene!", 3: "Satis", 2: "Пересдача" }[g] + "</h1><p>Верных ответов " + ex.ok + " из 9</p></div></div>" + (ex.err.length ? '<h2 class="sh">Ошибки</h2>' + ex.err.map(function (e) { return '<div class="err"><b>' + T(e.c.t) + ".</b> " + T(e.q) + "<br>Твой ответ: " + T(e.y) + ".<br>Верно: " + T(e.a) + ".<br>" + T(e.x) + "</div>"; }).join("") + (ex.err.some(function (e) { return S.c[e.c.id]; }) ? '<p class="err">Решённые дела с ошибками ушли в апелляции.</p>' : "") : "<p>Ни одной ошибки. Папиниан бы снял тогу.</p>") + '</div><div class="grow"></div><div class="foot"><button class="cta" data-n>' + (up ? "Тебя вызывают на форум" : "Ещё билет") + "</button>" + shareBtn() + '<button class="cta2" data-h>На главную</button></div>');
-    var m = ex.m; on("[data-n]", function () { if (up) rankUp(5); else run(m); }); on("[data-h]", home); bindShare("Экзамен по римскому праву: " + g + "! Верно " + ex.ok + " из 9 🏛🦆"); bindBack();
+    SND.play(g > 3 ? "fan" : "meh", 0.05);
+    var m = ex.m; on("[data-n]", function () { hap("medium"); if (up) rankUp(5); else run(m); }); on("[data-h]", go(home)); bindShare("Экзамен по римскому праву: " + g + "! Верно " + ex.ok + " из 9 🏛🦆"); bindBack();
   }
 
   // ---------- назад ----------
   function goBack() { hap("light"); if (view === "section") career(); else if (view === "run" || view === "grade") exam(); else home(); }
-  function bindBack() { on("[data-back]", goBack); }
+  function go(f, snd) { return function () { hap("light", snd); f(); }; }
+  function bindBack() { on("[data-back]", goBack); on("[data-snd]", function () { SND.all(); hap("select"); paintSnd(); }); paintSnd(); }
   function back(v) { try { if (tg && tg.BackButton) tg.BackButton[v ? "show" : "hide"](); } catch (e) { /* старый клиент */ } }
 
   // ---------- Telegram ----------
   function shareBtn() { return tg && APP_LINK ? '<button class="cta2" data-share>Отправить MikleT</button>' : ""; }
   function bindShare(text) { on("[data-share]", function () { hap("light"); var u = "https://t.me/share/url?url=" + encodeURIComponent(APP_LINK) + "&text=" + encodeURIComponent(text); try { tg.openTelegramLink(u); } catch (e) { window.open(u, "_blank", "noopener"); } }); }
-  function hap(k) { try { if (!tg || !tg.HapticFeedback) return; if (k === "success" || k === "error" || k === "warning") tg.HapticFeedback.notificationOccurred(k); else if (k === "select") tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.impactOccurred(k || "light"); } catch (e) { /* не страшно */ } }
+  // отклик на действие: вибрация и звук. snd заменяет обычный звук, null убирает
+  var SOUND = { select: "tap", light: "tap", medium: "paper", heavy: "stamp", success: "ok", error: "bad", warning: "meh" };
+  function hap(k, snd) { if (snd === undefined) snd = SOUND[k]; if (snd) SND.play(snd); try { if (!tg || !tg.HapticFeedback) return; if (k === "success" || k === "error" || k === "warning") tg.HapticFeedback.notificationOccurred(k); else if (k === "select") tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.impactOccurred(k || "light"); } catch (e) { /* не страшно */ } }
   function setWho(n) { who = String(n || "").trim().slice(0, 24); if (view === "home") home(); }
   function initTg() {
     var w = window.Telegram && window.Telegram.WebApp; if (!w) return; tg = w;
     try { w.ready(); w.expand(); } catch (e) { /* ok */ }
     try { if (w.isVersionAtLeast("6.1")) { w.setHeaderColor("#a32a1b"); w.setBackgroundColor("#a32a1b"); w.BackButton.onClick(goBack); } if (w.isVersionAtLeast("7.10")) w.setBottomBarColor("#a32a1b"); if (w.isVersionAtLeast("7.7")) w.disableVerticalSwipes(); } catch (e) { /* ok */ }
+    try { if (w.isVersionAtLeast("8.0")) { w.onEvent("deactivated", function () { SND.sleep(true); }); w.onEvent("activated", function () { SND.sleep(false); }); } } catch (e) { /* ok */ }
     try { var u = w.initDataUnsafe && w.initDataUnsafe.user; if (u && u.first_name) setWho(u.first_name); } catch (e) { /* ok */ }
   }
   var p = null; try { p = new URLSearchParams(location.hash.slice(1)); } catch (e) { /* ok */ }
