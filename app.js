@@ -90,12 +90,18 @@
     return S.ex.all === 5 ? 5 : 4;
   }
   function allClean() { return RANK[4].s.concat(1, 2, 3, 4, 5, 6, 7, 8).every(function (s) { var x = secStat(s); return x.ok === x.all; }); }
+  // Дела открываются по очереди: решённые, следующее по порядку, и только темы своей должности
+  function isOpen(c) {
+    if (S.c[c.id]) return true; var r = 0; RANK.forEach(function (x, i) { if (x.s.indexOf(c.sec) >= 0) r = i; });
+    return r <= rank() && c === C.filter(function (x) { return !S.c[x.id]; })[0];
+  }
+  function secOpen(s) { return C.some(function (c) { return c.sec === s && isOpen(c); }); }
   function inQ(id) { for (var i = 0; i < S.q.length; i++) if (S.q[i].id === id) return i; return -1; }
   function next() {
     var due = S.q.filter(function (a) { return a.due <= S.n; })[0]; if (due) return { c: BY[due.id], ap: true };
     var secs = RANK[rank()].s, fresh = C.filter(function (c) { return secs.indexOf(c.sec) >= 0 && !S.c[c.id]; })[0]; if (fresh) return { c: fresh };
     var wait = S.q.filter(function (a) { return secs.indexOf(BY[a.id].sec) >= 0; })[0] || S.q[0]; if (wait) return { c: BY[wait.id], ap: true };
-    var any = C.filter(function (c) { return !S.c[c.id]; })[0]; return any ? { c: any } : null;
+    var bad = C.filter(function (c) { return secs.indexOf(c.sec) >= 0 && !S.c[c.id].ok; })[0]; return bad ? { c: bad, ap: true } : null;
   }
   function coins(r) { return RANK.map(function (x, i) { return '<span class="coin' + (i < r || (i === 5 && r === 5) ? " done" : i === r ? " now" : "") + '">' + rom(i + 1) + "</span>"; }).join(""); }
 
@@ -119,7 +125,7 @@
     if (nx) preload(nx.c);
     tour("home", [
       [".hw", (who ? "Аве, " + who + "!" : "Аве!") + " Утки и зайцы приносят споры в суд, а решаешь их ты. Покажу, что где."],
-      [".car", "Твой ранг и карьера, от ученицы до цензора. Нажми сюда, и откроются все девять тем. Начать можно с любой."],
+      [".car", "Твой ранг и карьера, от ученицы до цензора. Нажми сюда, и увидишь все девять тем. Они открываются по очереди."],
       [".nav", "Апелляции: дела, где были ошибки.\nСвитки: термины и цитаты для повторения.\nЭкзамен: билет с оценкой."],
       SND.ok ? [".snds", "Музыка и звуки. Мешают, выключи."] : null,
       [".help", "Забудешь, что где, нажми сюда."],
@@ -244,7 +250,7 @@
   function rankUp(r) {
     view = "rank"; S.r = r; save(); hap("success", null);
     var k = { 3: 2, 4: 12 }[r] || 0, h = ""; for (var i = 0; i < k; i++) { var left = i % 2 === 0, j = Math.floor(i / 2); h += '<img class="k" src="img/c_kid.webp" alt="" style="' + (left ? "left:" : "right:") + (k === 2 ? 8 : -5 + j * 7.4) + "%;animation-delay:" + (0.2 + i * 0.09) + "s;" + (left ? "" : "scale:-1 1;") + '">'; }
-    draw(top("Повышение", 0) + '<div class="big"><img class="j" src="img/c_judge.webp" alt="">' + h + '</div><div class="res"><p class="right">Сенат и народ решили:</p><h2>Теперь ты ' + RANK[r].n.toLowerCase() + '!</h2></div><div class="coins">' + coins(r) + '</div><div class="pad"><p>' + T(RTXT[r]) + "</p>" + (RANK[r].s.length ? '<p class="why">Дальше дела: ' + RANK[r].s.map(function (s) { return SEC[s].toLowerCase(); }).join(", ") + ".</p>" : "") + "</div>" + (NOTES[r] ? '<div class="max"><p>' + T(NOTES[r]) + "</p><small>MikleT</small></div>" : "") + '<div class="grow"></div><div class="foot"><button class="cta" data-n>Дальше</button>' + shareBtn() + "</div>");
+    draw(top("Повышение", 0) + '<div class="big"><img class="j" src="img/c_judge.webp" alt="">' + h + '</div><div class="res"><p class="right">Сенат и народ решили:</p><h2>Теперь ты ' + RANK[r].n.toLowerCase() + '!</h2></div><div class="coins">' + coins(r) + '</div><div class="pad"><p>' + T(RTXT[r]) + "</p>" + (RANK[r].s.length ? '<p class="why">' + (RANK[r].s.length > 1 ? "Открылись темы: " : "Открылась тема: ") + RANK[r].s.map(function (s) { return SEC[s].toLowerCase(); }).join(", ") + ".</p>" : "") + "</div>" + (NOTES[r] ? '<div class="max"><p>' + T(NOTES[r]) + "</p><small>MikleT</small></div>" : "") + '<div class="grow"></div><div class="foot"><button class="cta" data-n>Дальше</button>' + shareBtn() + "</div>");
     SND.play("fan", 0.05); for (i = 0; i < Math.min(k, 5); i++) SND.play(i % 2 ? "kid1" : "kid2", 2.7 + i * 0.17, 0.95 + Math.random() * 0.12, 0.8);
     $(".big").addEventListener("click", function () { SND.voice("duck"); });
     on("[data-n]", go(home)); bindShare("Меня повысили! Теперь я " + RANK[r].n.toLowerCase() + " в «Римском суде» 🏛🦆"); bindBack();
@@ -253,16 +259,18 @@
   // ---------- карьера, апелляции, свитки ----------
   function career() {
     view = "career"; back(true); var r = rank();
-    draw(top("Карьера", 0) + '<div class="page"><p>Повышают по порядку, но открыть можно любую тему.</p>' + RANK.map(function (x, i) {
-      return '<div class="rk"><span class="coin' + (i < r || (i === 5 && r === 5) ? " done" : i === r ? " now" : "") + '">' + rom(i + 1) + "</span><div><h2>" + x.n + "</h2>" + (x.s.length ? x.s.map(function (s) { var a = secStat(s); return '<button class="sec" data-i="' + s + '"><span>' + SEC[s] + '</span><span class="cnt">' + a.ok + " из " + a.all + "</span></button>"; }).join("") : '<button class="sec" data-ex><span>Экзамен по всему курсу на пять</span><span class="cnt">' + (S.ex.all ? "лучшая " + S.ex.all : "") + "</span></button>") + "</div></div>";
+    draw(top("Карьера", 0) + '<div class="page"><p>Темы открываются по очереди. Реши все дела своей должности без ошибок, и тебя повысят.</p>' + RANK.map(function (x, i) {
+      return '<div class="rk"><span class="coin' + (i < r || (i === 5 && r === 5) ? " done" : i === r ? " now" : "") + '">' + rom(i + 1) + "</span><div><h2>" + x.n + "</h2>" + (x.s.length ? x.s.map(function (s) { var a = secStat(s), o = secOpen(s); return '<button class="sec" data-i="' + s + '"' + (o ? "" : " disabled") + "><span>" + SEC[s] + "</span>" + (o ? '<span class="cnt">' + a.ok + " из " + a.all + "</span>" : LOCK) + "</button>"; }).join("") : '<button class="sec" data-ex' + (solvedAll() ? "" : " disabled") + "><span>Экзамен по всему курсу на пять</span>" + (solvedAll() ? '<span class="cnt">' + (S.ex.all ? "лучшая " + S.ex.all : "") + "</span>" : LOCK) + "</button>") + "</div></div>";
     }).join("") + "</div>");
     on(".sec[data-i]", function (e, i) { hap("light"); section(i); }); on("[data-ex]", go(exam)); bindBack();
   }
-  function caseRow(c, sub) { var s = S.c[c.id]; return '<button class="cs" data-id="' + c.id + '"><span class="pl"><img src="img/p_' + c.pr + '.webp" alt="" loading="lazy"></span><span><b>' + T(c.t) + "</b><small>" + sub + "</small></span>" + (s ? laurels(s.l) : "") + "</button>"; }
+  var LOCK = '<svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" role="img" aria-label="Закрыто"><path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11"/><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/></svg>';
+  function solvedAll() { return C.every(function (c) { return S.c[c.id]; }); }
+  function caseRow(c, sub) { var s = S.c[c.id], o = isOpen(c); return '<button class="cs" data-id="' + c.id + '"' + (o ? "" : " disabled") + '><span class="pl"><img src="img/p_' + c.pr + '.webp" alt="" loading="lazy"></span><span><b>' + T(c.t) + "</b><small>" + sub + "</small></span>" + (s ? laurels(s.l) : o ? "" : LOCK) + "</button>"; }
   function bindRows() { Array.prototype.forEach.call(app.querySelectorAll(".cs"), function (b) { b.addEventListener("click", function () { var id = b.getAttribute("data-id"); hap("medium"); start(BY[id], inQ(id) >= 0); }); }); }
   function section(s) {
     view = "section"; back(true);
-    draw(top("Карьера", 0) + '<div class="page"><h1>' + SEC[s] + "</h1>" + C.filter(function (c) { return c.sec === s; }).map(function (c) { return caseRow(c, "Дело " + rom(c.n) + (inQ(c.id) >= 0 ? ", ждёт апелляции" : S.c[c.id] ? ", решено" : "")); }).join("") + "</div>");
+    draw(top("Карьера", 0) + '<div class="page"><h1>' + SEC[s] + "</h1>" + C.filter(function (c) { return c.sec === s; }).map(function (c) { return caseRow(c, "Дело " + rom(c.n) + (inQ(c.id) >= 0 ? ", ждёт апелляции" : S.c[c.id] ? ", решено" : isOpen(c) ? ", слушается сейчас" : "")); }).join("") + "</div>");
     bindRows(); bindBack();
   }
   function appeals() {
@@ -316,7 +324,7 @@
       row(im("p_scales"), "Дело в три шага", "Найди факт, который решает спор, выбери норму и вынеси приговор. На первых двух шагах после ошибки будет подсказка, приговор объявляешь один раз.") +
       row('<svg viewBox="0 0 40 40">' + LAUREL + "</svg>", "Лавры", "По одному за каждый шаг без ошибки. После приговора разбор, цитата и вопросы вдогонку.") +
       row(im("p_letter"), "Апелляции", "Дело с ошибкой вернётся через три других. Решишь чисто, и оно закроется.") +
-      row(im("c_judge"), "Карьера", "Нажми на свой ранг на главной. Реши все дела своей должности без ошибок, и тебя повысят. Любую тему можно открыть сразу.") +
+      row(im("c_judge"), "Карьера", "Нажми на свой ранг на главной. Темы и дела открываются по очереди. Реши все дела своей должности без ошибок, и тебя повысят.") +
       row(im("p_scroll"), "Свитки", "Термины и цитаты из решённых дел. Перевод можно спрятать и проверить себя.") +
       row(im("p_tablets"), "Экзамен", "Три дела, девять вопросов, без подсказок. В конце оценка и разбор ошибок.") +
       (SND.ok ? row(im("p_lyre"), "Звук", "На главной музыка и звуки выключаются отдельно, внутри дела одной кнопкой. Нажми на героя, и он ответит.") : "") +
@@ -328,8 +336,8 @@
   // ---------- экзамен ----------
   function pool(all) { return C.filter(function (c) { return !c.ord && (all || S.c[c.id]); }); }
   function exam() {
-    view = "exam"; back(true); var n = pool(false).length;
-    draw(top("Экзамен", 0) + '<div class="page"><h1>Экзамен</h1><p>В билете три дела из разных тем. Подсказок нет, ответ один раз. В конце оценка и разбор ошибок.</p><div class="list" style="padding:0"><button class="card" data-m="got"' + (n < 6 ? " disabled" : "") + '><span class="ttl">По пройденному</span><span class="s">' + (n < 6 ? "Откроется, когда решишь шесть дел" : "Только дела, которые ты уже решала") + (S.ex.got ? ". Лучшая оценка " + S.ex.got : "") + '</span></button><button class="card" data-m="all"><span class="ttl">По всему курсу</span><span class="s">Любая из девяти тем' + (S.ex.all ? ". Лучшая оценка " + S.ex.all : "") + "</span></button></div></div>");
+    view = "exam"; back(true); var n = pool(false).length, all = solvedAll();
+    draw(top("Экзамен", 0) + '<div class="page"><h1>Экзамен</h1><p>В билете три дела из разных тем. Подсказок нет, ответ один раз. В конце оценка и разбор ошибок.</p><div class="list" style="padding:0"><button class="card" data-m="got"' + (n < 6 ? " disabled" : "") + '><span class="ttl">По пройденному</span><span class="s">' + (n < 6 ? "Откроется, когда решишь шесть дел" : "Только дела, которые ты уже решала") + (S.ex.got ? ". Лучшая оценка " + S.ex.got : "") + '</span></button><button class="card" data-m="all"' + (all ? "" : " disabled") + '><span class="ttl">По всему курсу</span><span class="s">' + (all ? "Любая из девяти тем" : "Откроется, когда решишь все дела") + (S.ex.all ? ". Лучшая оценка " + S.ex.all : "") + "</span></button></div></div>");
     Array.prototype.forEach.call(app.querySelectorAll("[data-m]"), function (b) { b.addEventListener("click", function () { hap("medium"); run(b.getAttribute("data-m")); }); }); bindBack();
   }
   function run(mode) {

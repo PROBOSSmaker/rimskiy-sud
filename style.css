@@ -154,6 +154,10 @@ h1,h2,h3{font-family:"Yeseva One",Georgia,serif;font-weight:400;line-height:1.12
 .sec{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 12px;margin-top:8px;border-radius:6px;border:2px solid var(--ed);background:var(--bl)}
 .sec span:first-child{flex:1;font-weight:500}
 .sec .cnt{font-size:15.5px;color:var(--soft);white-space:nowrap}
+.lock{width:24px;height:24px;flex:none;color:#d9907f}
+.sec:disabled{background:transparent;border-color:#c56a55;color:#e9a58f}
+.cs:disabled{color:#e9a58f}.cs:disabled small{color:inherit}.cs:disabled .pl{background:var(--deep)}.cs:disabled img{opacity:.35}
+.card:disabled{background:transparent;border-color:#c56a55;color:#f0cfae}
 .cs{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 0;border-top:1px solid #c56a55}
 .cs img{width:46px;height:45px;object-fit:contain;flex:none}
 .cs .pl{width:50px;height:50px;border-radius:6px;background:#e3b466;display:grid;place-items:center;flex:none}
